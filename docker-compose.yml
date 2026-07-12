@@ -1,0 +1,94 @@
+# =========================================================
+# Sistema de Gestion de Biblioteca Universitaria
+# Orquestacion de servicios: MySQL 8.0 + API (Spring Boot) + Cliente (Node.js)
+# =========================================================
+# NOTA: Los valores de configuracion estan escritos directamente
+# aqui (sin archivo .env). Si necesitas cambiarlos, edita este
+# mismo archivo.
+# =========================================================
+
+services:
+
+  # ---------------------------------------------------------
+  # Base de datos MySQL 8.0
+  # ---------------------------------------------------------
+  mysql:
+    image: mysql:8.0
+    container_name: biblioteca_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: biblioteca_universitaria
+      MYSQL_USER: biblioteca_user
+      MYSQL_PASSWORD: biblioteca_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - datos_mysql:/var/lib/mysql
+      # Script(s) que se ejecutan automaticamente al crear el contenedor
+      - ./database:/docker-entrypoint-initdb.d:ro
+    networks:
+      - red_biblioteca
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_pass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ---------------------------------------------------------
+  # API REST - Spring Boot
+  # ---------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: biblioteca_api
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: biblioteca_universitaria
+      DB_USER: biblioteca_user
+      DB_PASSWORD: biblioteca_pass
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - red_biblioteca
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  # ---------------------------------------------------------
+  # Cliente web - Node.js / Express
+  # ---------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: biblioteca_cliente
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      API_BASE_URL: http://backend:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - red_biblioteca
+
+networks:
+  red_biblioteca:
+    driver: bridge
+
+volumes:
+  datos_mysql:
+    driver: local

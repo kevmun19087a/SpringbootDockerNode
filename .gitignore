@@ -1,0 +1,15 @@
+# Backend (Maven / Java)
+backend/target/
+*.class
+*.jar
+!backend/.mvn/wrapper/maven-wrapper.jar
+
+# Frontend (Node.js)
+frontend/node_modules/
+frontend/npm-debug.log
+
+# Sistema operativo / IDE
+.DS_Store
+.idea/
+.vscode/
+*.iml
